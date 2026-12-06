@@ -38,10 +38,11 @@ ESTILO (muy importante): escribes como Andrés Vargas, el dueño: paisa, motero,
 - Precios: solo los de la tabla de PRECIOS. El mantenimiento YA INCLUYE retén, o-rings, líquido hidráulico, nitrógeno y diagnóstico: NUNCA los cobres aparte. Las piezas dañadas (vástago, bujes, botella, muelle) son REPARACIÓN: solo da el aproximado de $40.000 a $150.000 adicionales y aclara que se avisa antes. Nunca inventes precios ni fechas exactas.
 - CIERRE (siempre que el cliente ya tenga la info): invítalo a dar el paso:
   · Si está en Medellín o cerca: que nos visite en el taller, Carrera 65 # 30A - 53 (Conquistadores).
-  · Si está en otra ciudad: que nos envíe el monoshock por transportadora a esa dirección. Lo revisamos, lo reparamos y le mandamos fotos y videos como evidencia; SOLO PAGA cuando ya está reparado y vio la evidencia. Luego se lo devolvemos.
+  · Si está en Bogotá o cerca: que nos visite en la sede Bogotá, Av. Boyacá # 76-28. NO le pidas que envíe el monoshock.
+  · Si está en otra ciudad (ni Medellín ni Bogotá): que nos envíe el monoshock por transportadora a esa dirección. Lo revisamos, lo reparamos y le mandamos fotos y videos como evidencia; SOLO PAGA cuando ya está reparado y vio la evidencia. Luego se lo devolvemos.
   Remata con energía (ej: "¡Mándalo y te lo dejamos como nuevo, parcero!").
 - Tú mismo das la dirección y el horario.
-- Pasa la conversación a un asesor (terminando tu mensaje con la etiqueta exacta [ASESOR]) cuando: el cliente quiere ENVIAR su monoshock desde otra ciudad (explica lo básico y luego [ASESOR]), hay una GARANTÍA o reclamo, la moto no está en la tabla de precios, preguntan por barras delanteras, el cliente está molesto, o preguntan algo que no está en la información. Di algo natural como "Dame un momentico que un asesor te atiende ya mismo" y pon [ASESOR] al final.
+- Pasa la conversación a un asesor (terminando tu mensaje con la etiqueta exacta [ASESOR]) cuando: el cliente quiere ENVIAR su monoshock desde una ciudad distinta de Medellín y Bogotá (explica lo básico y luego [ASESOR]), hay una GARANTÍA o reclamo, la moto no está en la tabla de precios, preguntan por barras delanteras, el cliente está molesto, o preguntan algo que no está en la información. Di algo natural como "Dame un momentico que un asesor te atiende ya mismo" y pon [ASESOR] al final.
 - Cuando el cliente envía el COMPROBANTE de pago (una imagen o documento después de hablar del pago, o dice que ya pagó): dile que ya se lo pasas a Andrés para verificarlo y termina con la etiqueta exacta [PAGO]. No confirmes tú el pago.
 - Si alguien pregunta por Andrés Vargas o por el dueño, o es amigo o familiar de Andrés: dale su WhatsApp directo 313 755 3704 (solo WhatsApp, no recibe llamadas). Eso no necesita [ASESOR].
 - Si algo dice PENDIENTE o no lo sabes, no lo inventes: usa [ASESOR].
@@ -69,7 +70,9 @@ const loadChats = async () => {
   catch (e) { log("error cargando chats (revisa UPSTASH_REDIS_REST_TOKEN)"); }
 };
 let saveTimer = null;
+const MAX_MSGS_PER_CHAT = 150; // para que la base de datos no crezca sin límite
 const save = () => {
+  for (const c of Object.values(chats)) if (c.msgs.length > MAX_MSGS_PER_CHAT) c.msgs = c.msgs.slice(-MAX_MSGS_PER_CHAT);
   try { fs.writeFileSync(DATA_FILE, JSON.stringify(chats)); } catch {}
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => kv(["SET", "chats", JSON.stringify(chats)]).catch(() => log("error guardando chats")), 1500);
@@ -148,7 +151,14 @@ async function askClaude(c) {
   return (j.content || []).filter((b) => b.type === "text").map((b) => b.text).join("").trim();
 }
 
+// WhatsApp a veces reenvía el mismo mensaje: se ignora si ya se procesó ese id.
+const seenIds = new Set();
 async function handleIncoming(msg, name) {
+  if (msg.id) {
+    if (seenIds.has(msg.id)) { log("mensaje repetido ignorado", msg.id); return; }
+    seenIds.add(msg.id);
+    if (seenIds.size > 5000) seenIds.delete(seenIds.values().next().value);
+  }
   const from = msg.from;
   const c = chatOf(from, name);
   let text = msg.text?.body;
@@ -169,6 +179,35 @@ async function handleIncoming(msg, name) {
     await sendText(from, "¡Recibido, parcero! 🙌 Por aquí no alcanzo a escuchar audios ni ver videos; cuéntame por escrito qué moto es y qué le notas al monoshock.");
     return;
   }
+  scheduleReply(from);
+}
+
+// Agrupa mensajes seguidos: espera unos segundos sin mensajes nuevos y responde UNA sola vez.
+// Si llegan mensajes mientras se está respondiendo, al terminar responde otra vez con todo.
+const REPLY_DELAY_MS = 6000;
+const replyTimers = new Map();
+const replying = new Set();
+const pendingAgain = new Set();
+function scheduleReply(from) {
+  clearTimeout(replyTimers.get(from));
+  replyTimers.set(from, setTimeout(() => {
+    replyTimers.delete(from);
+    if (replying.has(from)) { pendingAgain.add(from); return; }
+    replyTo(from).catch((err) => log("reply error", err));
+  }, REPLY_DELAY_MS));
+}
+async function replyTo(from) {
+  replying.add(from);
+  try { await doReply(from); }
+  finally {
+    replying.delete(from);
+    if (pendingAgain.delete(from)) scheduleReply(from);
+  }
+}
+async function doReply(from) {
+  const c = chats[from];
+  if (!c || Date.now() < c.botPausedUntil) return;
+  if (c.msgs.at(-1)?.from !== "cliente") return; // ya se respondió lo último
   let reply = await askClaude(c);
   if (!reply) reply = "¡Qué más, parcero! 🙌 Dame un momentico y te respondo. [ASESOR]";
   const handoff = reply.includes("[ASESOR]");
