@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1080"><rect width="1080" height="1080" fill="#111111"/><g transform="translate(125.28,128.52) scale(1.6200)"><g>
+<path fill-rule="evenodd" fill="#6B6E70" d="M212,62a44,44 0 1,0 88,0a44,44 0 1,0 -88,0Z M239,62a17,17 0 1,0 34,0a17,17 0 1,0 -34,0Z"/>
+<rect x="242" y="98" width="28" height="30" fill="#6B6E70"/>
+<rect x="180" y="124" width="152" height="24" rx="8" fill="#6B6E70"/>
+<rect x="224" y="374" width="64" height="20" rx="6" fill="#6B6E70"/>
+<line x1="154" y1="181" x2="358" y2="163" stroke="#E10600" stroke-width="22" stroke-linecap="round"/><line x1="167" y1="217" x2="345" y2="199" stroke="#E10600" stroke-width="22" stroke-linecap="round"/><line x1="180" y1="253" x2="332" y2="235" stroke="#E10600" stroke-width="22" stroke-linecap="round"/><line x1="193" y1="289" x2="319" y2="271" stroke="#E10600" stroke-width="22" stroke-linecap="round"/><line x1="206" y1="325" x2="306" y2="307" stroke="#E10600" stroke-width="22" stroke-linecap="round"/><line x1="219" y1="361" x2="293" y2="343" stroke="#E10600" stroke-width="22" stroke-linecap="round"/>
+<path fill-rule="evenodd" fill="#E10600" d="M214,448a42,42 0 1,0 84,0a42,42 0 1,0 -84,0Z M241,448a15,15 0 1,0 30,0a15,15 0 1,0 -30,0Z"/>
+</g></g></svg>
